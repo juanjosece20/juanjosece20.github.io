@@ -7,7 +7,7 @@
 <meta name="description" content="Métricas de Instagram de @elreporterosantander: vistas, seguidores, público y publicaciones, actualizadas cada hora.">
 <meta name="robots" content="noindex">
 <!-- Solo se permite cargar código de este sitio y de cdnjs, y hablar solo con la API de Apps Script -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sceIOt0gpxLDvytZNnuUxyoiETSsYgsc3dvZy9iKEdg=' 'sha256-HzmyOG+vu/sXBkFzPUVR2pq/k4+1xcQD0NaOXTFZ4pw=' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.cdninstagram.com https://*.fbcdn.net; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-sceIOt0gpxLDvytZNnuUxyoiETSsYgsc3dvZy9iKEdg=' 'sha256-cbFX9ZYwd35wm/4f2O/vsXPcKgA/NuYDTR/pBso4560=' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.cdninstagram.com https://*.fbcdn.net; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- Si otra página muestra el panel dentro de la suya (para engañar con clics), no se ve nada -->
 <script>if (window.top !== window.self) document.documentElement.style.display = 'none';</script>
@@ -1105,15 +1105,23 @@ function renderReacciones(cu, inter, interPrev, dias, tarde, dato) {
       'Me gusta, comentarios, compartidos y guardados.' + (!tarde && desde ? ` El detalle por tipo está desde el ${corto(desde.f)}.` : ''), tarde ? '' : compara(inter, interPrev, dias));
     return;
   }
-  const n = k => fmt(sum(conDetalle, k));
-  const mayor = (lbl, k, nota) => `<div><span class="r-lbl">${lbl}</span><b>${n(k)}</b><small>${nota}</small></div>`;
-  const menor = (lbl, k) => `<div class="menor"><b>${n(k)}</b><span class="r-lbl">${lbl}</span></div>`;
+  // Instagram da los guardados netos (guardaron − quitaron el guardado): un periodo flojo puede dar negativo.
+  // Se muestra 0, y el total (que también viene neto) puede quedar por debajo de la suma de las partes
+  const t = { compartidos: sum(conDetalle, 'compartidos'), guardados: sum(conDetalle, 'guardados'),
+    likes: sum(conDetalle, 'likes'), comentarios: sum(conDetalle, 'comentarios') };
+  const quitaron = t.guardados < 0;
+  if (quitaron) t.guardados = 0;
+  const partes = t.compartidos + t.guardados + t.likes + t.comentarios;
+  const mayor = (lbl, k, nota) => `<div><span class="r-lbl">${lbl}</span><b>${fmt(t[k])}</b><small>${nota}</small></div>`;
+  const menor = (lbl, k) => `<div class="menor"><b>${fmt(t[k])}</b><span class="r-lbl">${lbl}</span></div>`;
   const parcial = conDetalle.length < cu.length ? ` El detalle por tipo cuenta desde el ${corto(conDetalle[0].f)}.` : '';
   const comp = compara(inter, interPrev, dias);
   $('datoReac').innerHTML = `<span class="r-lbl">Reacciones</span><div class="r-reac">` +
-    mayor('Compartidos', 'compartidos', 'se la pasaron a otros') + mayor('Guardados', 'guardados', 'la guardaron para verla después') +
+    mayor('Compartidos', 'compartidos', 'se la pasaron a otros') +
+    mayor('Guardados', 'guardados', quitaron ? 'hubo quien quitó un guardado' : 'la guardaron para verla después') +
     menor('me gusta', 'likes') + menor('comentarios', 'comentarios') + `</div>` +
-    `<p class="r-nota">En total, ${fmt(inter)} reacciones.${parcial}<br>El total incluye otras reacciones que Instagram no separa por tipo.</p>` +
+    `<p class="r-nota">En total, ${fmt(inter)} reacciones.${parcial}<br>` +
+    (quitaron && partes > inter ? 'Instagram le resta al total a quien quitó un guardado.' : 'El total incluye otras reacciones que Instagram no separa por tipo.') + `</p>` +
     (comp ? `<span class="r-comp">${comp}</span>` : '');
 }
 
